@@ -92,6 +92,7 @@ function Nav() {
           <span>Falcon</span>
         </a>
         <nav aria-label="Main">
+          <a href="/maazx.html">MaazX Mods</a>
           <a href="#benchmarks">Benchmarks</a>
           <a href="#features">Features</a>
           <a href="#gallery">Screenshots</a>

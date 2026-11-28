@@ -4,6 +4,10 @@ add_executable(falcon_tests EXCLUDE_FROM_ALL test_client.cpp test_client_core.cp
     test_client_mesh_player.cpp test_client_player_world.cpp test_client_mods.cpp)
 target_link_libraries(falcon_tests PRIVATE falcon::core falcon_warnings)
 
+add_executable(falcon_widget_tests EXCLUDE_FROM_ALL test_widget_sprites.cpp)
+target_link_libraries(falcon_widget_tests PRIVATE falcon::ui falcon_warnings)
+add_test(NAME falcon_widget_tests COMMAND falcon_widget_tests)
+
 add_test(NAME falcon_tests COMMAND falcon_tests)
 
 # World generation (random sources, noise, density functions, chunk volumes): bit-exact checks against the game.
@@ -67,7 +71,7 @@ add_test(NAME falcon_net_tests COMMAND falcon_net_tests)
 
 add_custom_target(check
     COMMAND "${CMAKE_CTEST_COMMAND}" --output-on-failure
-    DEPENDS falcon_tests falcon_worldgen_tests falcon_worldgen_chunk_tests falcon_item_tests falcon_world_tests falcon_net_tests falcon_lod_tests falcon_advancement_tests falcon_log_tests falcon_logic_tests falcon_jvm_tests
+    DEPENDS falcon_tests falcon_worldgen_tests falcon_worldgen_chunk_tests falcon_item_tests falcon_world_tests falcon_net_tests falcon_lod_tests falcon_advancement_tests falcon_log_tests falcon_logic_tests falcon_jvm_tests falcon_widget_tests
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
     COMMENT "Running the unit tests"
     USES_TERMINAL

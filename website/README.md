@@ -11,7 +11,9 @@ vercel deploy --prod
 
 - `src/data.ts`: every number and sentence the page states (the benchmark figures, the caveats, the FAQ). The figures are those of `docs/vs-vanilla.md`,
   `docs/benchmarks/vs-vanilla.json` and `docs/performance.md`; change them together, and say what was and was not measured. There is no frame-rate comparison with vanilla, and the page says so.
-- `src/App.tsx`, `src/styles.css`: the page. The colours are the launcher's.
+- `src/App.tsx`, `src/styles.css`: the homepage and shared page styles. The colours are the launcher's.
+- `maazx.html`, `src/MaazXApp.tsx`, `src/maazx.tsx`: the MaazX modifications and status page at `/maazx.html`.
+  `npm run build` type-checks the site and writes both `index.html` and `maazx.html` to `dist/`.
 - `src/components/reactbits/`: [React Bits](https://reactbits.dev) components (CountUp, SpotlightCard, ShinyText, AnimatedContent, DotGrid), copied from its registry (`https://reactbits.dev/r/<Name>-TS-CSS.json`). They are used as they come.
   Motion is switched off for visitors who ask for reduced motion.
 - `public/`: the Falcon icon and four screenshots of Falcon itself.

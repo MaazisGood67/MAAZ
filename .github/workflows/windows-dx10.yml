@@ -45,13 +45,34 @@ jobs:
       - name: Build Falcon
         run: cmake --build build --target falcon_client -j 4
 
-      - name: Build MaazXlauncher
+      - name: Build and test MaazXlauncher
         run: |
           set -e
           cmake -S launcher/MaazXlauncher -B build-launcher -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH=/mingw64
-          cmake --build build-launcher -j 4
+          cmake --build build-launcher --target MaazXlauncher maazx_offline_tests -j 4
+          ctest --test-dir build-launcher --output-on-failure
+
+      - name: Upload verified native launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaazXlauncher-Windows-x64
+          path: |
+            build-launcher/MaazXlauncher.exe
+            LICENSE
+          if-no-files-found: error
+
+      - name: Require DX10 draw-path wiring
+        shell: pwsh
+        run: |
+          $source = Get-Content -Raw src/platform/window.cpp
+          if ($source -match 'drawing with opengl|full renderer not linked yet|no full renderer') {
+            throw 'DX10 still falls back to OpenGL; refusing to publish a DX10 artifact.'
+          }
+          if ($source -notmatch 'dx::start\(') {
+            throw 'DX10 backend start is not wired into the window path.'
+          }
 
       - name: Collect binaries
         shell: pwsh
@@ -65,7 +86,8 @@ jobs:
           $launcher = Get-ChildItem -Recurse -Filter MaazXlauncher.exe |
                       Where-Object { $_.FullName -notmatch 'dist-win' } |
                       Select-Object -First 1
-          if ($launcher) { Copy-Item $launcher.FullName dist-win/MaazXlauncher.exe }
+          if (-not $launcher) { throw "MaazXlauncher.exe not found after build" }
+          Copy-Item $launcher.FullName dist-win/MaazXlauncher.exe
           Copy-Item LICENSE dist-win/LICENSE
           Get-ChildItem dist-win | Format-Table Name, Length
 
@@ -79,6 +101,9 @@ jobs:
           "imports d3d10: $($pe.Contains('d3d10'))"
           "imports dxgi:  $($pe.Contains('dxgi'))"
           "imports glfw:  $($pe.Contains('glfw'))"
+          if (-not $pe.Contains('d3d10') -or -not $pe.Contains('dxgi')) {
+            throw 'Falcon.exe does not import the Direct3D 10/DXGI runtime.'
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -92,3 +117,29 @@ jobs:
         with:
           files: dist-win/*
           generate_release_notes: true
+
+  website:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        run: npm ci
+
+      - name: Build homepage and MaazX status page
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Falcon-website
+          path: website/dist/
+          if-no-files-found: error

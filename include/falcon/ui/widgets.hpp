@@ -8,6 +8,16 @@
 
 namespace falcon {
 
+[[nodiscard]] inline const char* buttonSprite(bool active, bool hoveredOrFocused) {
+    if (!active) return "widget/button_disabled";
+    return hoveredOrFocused ? "widget/button_highlighted" : "widget/button";
+}
+
+[[nodiscard]] inline const char* checkboxSprite(bool checked, bool focused) {
+    if (checked) return focused ? "widget/checkbox_selected_highlighted" : "widget/checkbox_selected";
+    return focused ? "widget/checkbox_highlighted" : "widget/checkbox";
+}
+
 // Base GUI widget: a rectangle that can be hovered and clicked.
 class Widget {
 public:

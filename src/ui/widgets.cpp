@@ -59,8 +59,7 @@ bool Widget::mouseClicked(double px, double py, int button) {
 // ---- Button -----------------------------------------------------------------------------
 
 void Button::drawBackground(GuiGraphics& graphics) const {
-    const char* sprite = !active ? "widget/button_disabled"
-                                 : (isHovered() ? "widget/button_highlighted" : "widget/button");
+    const char* sprite = buttonSprite(active, isHovered() || focused);
     graphics.blitSprite(sprite, x, y, width, height, argbWhite(alpha));
 }
 
@@ -118,8 +117,7 @@ bool CheckboxWidget::mouseClicked(double px, double py, int button) {
 }
 
 void CheckboxWidget::renderContents(GuiGraphics& graphics) {
-    const char* sprite = checked_ ? (isHovered() ? "widget/checkbox_selected_highlighted" : "widget/checkbox_selected")
-                                  : (isHovered() ? "widget/checkbox_highlighted" : "widget/checkbox");
+    const char* sprite = checkboxSprite(checked_, focused);
     graphics.blitSprite(sprite, x, y, kBoxSize, kBoxSize, argbWhite(alpha));
     graphics.text(label_, static_cast<float>(x + kBoxSize + kLabelGap),
                   static_cast<float>(y + (kBoxSize - Font::kLineHeight) / 2 + 1), argbWithAlpha(0xE0E0E0u, alpha));
