@@ -1,0 +1,24 @@
+CraftEngine / Falcon drop — DX10 scaffold + MaazXlauncher
+
+What is in this pack
+- Full Falcon client sources (C++20, OpenGL + Vulkan path + DX10 device layer)
+- src/dx/: ID3D10Device + swap chain create/clear/present (Windows)
+- Video Settings + --graphics-api direct3d10 (saved; frames still OpenGL until gl emulator)
+- launcher/MaazXlauncher: native offline launcher (username + Graphics API combo)
+- docs/DX10.md
+
+What this is NOT yet
+- Full Direct3D 10 world renderer
+- A prebuilt Falcon.exe (build on your Windows PC)
+
+Build game (Windows)
+  cmake --preset release
+  cmake --build --preset release
+  -> dist/Falcon.exe
+
+Build MaazXlauncher
+  cmake -S launcher/MaazXlauncher -B build-maazx -A x64
+  cmake --build build-maazx --config Release
+  Copy MaazXlauncher.exe next to Falcon.exe
+
+Linux game build: see README.md (OpenGL; DX10 is Windows-only).

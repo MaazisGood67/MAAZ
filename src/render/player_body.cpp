@@ -1,0 +1,463 @@
+#include "falcon/render/player_body.hpp"
+
+#include "falcon/assets/image.hpp"
+#include "falcon/assets/resource_manager.hpp"
+
+#include "entity_draw.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace falcon {
+
+namespace {
+
+using namespace entity_draw;
+
+float quadraticArmUpdate(float f) { return -65.0f * f + f * f; }
+
+// The armor layers follow the body's limbs: every part takes the pose of the part of the same name.
+void copyPose(EntityPart& dst, const EntityPart& whole) {
+    for (EntityPart& part : dst.children) {
+        if (const EntityPart* src = const_cast<EntityPart&>(whole).find(part.name)) {
+            part.offset = src->offset;
+            part.rotation = src->rotation;
+            part.scale = src->scale;
+        }
+    }
+}
+
+
+}  // namespace
+
+std::unique_ptr<PlayerBodyRenderer> PlayerBodyRenderer::create(const ResourceManager& resources, const std::filesystem::path& dir, std::string& error) {
+    auto out = std::unique_ptr<PlayerBodyRenderer>(new PlayerBodyRenderer());
+    auto model = loadEntityModel(dir, "minecraft:player#main", error);
+    if (!model) return nullptr;
+    out->model_ = std::move(*model);
+    const auto bytes = resources.readBytes(ResourceLocation("minecraft", "textures/entity/player/wide/steve.png"));
+    auto skin = bytes ? decodePng(*bytes) : std::nullopt;
+    if (!skin || skin->empty()) {
+        error = "the default skin (entity/player/wide/steve.png) is not readable";
+        return nullptr;
+    }
+    out->skin_ = Texture2D(*skin, FilterMode::Nearest);
+    out->resources_ = &resources;
+    {  // the model with slim arms, and its armor layers (without them the slim skins are drawn with the wide model)
+        std::string slimError;
+        if (auto slim = loadEntityModel(dir, "minecraft:player_slim#main", slimError)) {
+            out->slimModel_ = std::move(*slim);
+            out->haveSlim_ = true;
+        }
+        static const char* const kSlimLayers[4] = {"minecraft:player_slim#helmet", "minecraft:player_slim#chestplate", "minecraft:player_slim#leggings", "minecraft:player_slim#boots"};
+        for (std::size_t i = 0; i < 4; ++i) {
+            std::string armorError;
+            if (auto armorModel = loadEntityModel(dir, kSlimLayers[i], armorError)) {
+                out->armorModelsSlim_[i] = std::move(*armorModel);
+                out->haveArmorSlim_[i] = true;
+            }
+        }
+    }
+    {  // the armor layers of the model (without them nothing is worn)
+        static const char* const kLayers[4] = {"minecraft:player#helmet", "minecraft:player#chestplate", "minecraft:player#leggings", "minecraft:player#boots"};
+        for (std::size_t i = 0; i < 4; ++i) {
+            std::string armorError;
+            if (auto armorModel = loadEntityModel(dir, kLayers[i], armorError)) {
+                out->armorModels_[i] = std::move(*armorModel);
+                out->haveArmorModel_[i] = true;
+            }
+        }
+    }
+    {  // the cape
+        std::string capeError;
+        if (auto cape = loadEntityModel(dir, "minecraft:player#cape", capeError)) {
+            out->capeModel_ = std::move(*cape);
+            out->haveCape_ = true;
+        }
+    }
+    {  // the wings, when the game has them
+        std::string wingError;
+        if (auto wings = loadEntityModel(dir, "minecraft:elytra#main", wingError)) {
+            out->elytraModel_ = std::move(*wings);
+            out->haveElytra_ = true;
+        }
+    }
+    out->shader_ = ShaderProgram("player_body", kVertex, kFragment);
+    out->uHurt_ = out->shader_.uniform("uHurt");
+    out->uProj_ = out->shader_.uniform("uProj");
+    out->uLight_ = out->shader_.uniform("uLight");
+    out->uSkin_ = out->shader_.uniform("uSkin");
+    out->uTint_ = out->shader_.uniform("uTint");
+    gl::GenVertexArrays(1, &out->vao_);
+    gl::GenBuffers(1, &out->vbo_);
+    gl::BindVertexArray(out->vao_);
+    gl::BindBuffer(gl::ARRAY_BUFFER, out->vbo_);
+    gl::EnableVertexAttribArray(0);
+    gl::VertexAttribPointer(0, 3, gl::FLOAT, 0, sizeof(Vertex), nullptr);
+    gl::EnableVertexAttribArray(1);
+    gl::VertexAttribPointer(1, 2, gl::FLOAT, 0, sizeof(Vertex), reinterpret_cast<const void*>(3 * sizeof(float)));
+    gl::EnableVertexAttribArray(2);
+    gl::VertexAttribPointer(2, 1, gl::FLOAT, 0, sizeof(Vertex), reinterpret_cast<const void*>(5 * sizeof(float)));
+    gl::BindVertexArray(0);
+    return out;
+}
+
+PlayerBodyRenderer::~PlayerBodyRenderer() {
+    if (vao_ != 0) gl::DeleteVertexArrays(1, &vao_);
+    if (vbo_ != 0) gl::DeleteBuffers(1, &vbo_);
+}
+
+// One of the default skins (see BodyPose::skin); the plain Steve for -1 or for a picture the game's files do not have.
+const Texture2D& PlayerBodyRenderer::skinTexture(int index) {
+    if (index < 0 || index > 17) return skin_;
+    auto it = skins_.find(index);
+    if (it == skins_.end()) {
+        static const char* const kNames[9] = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
+        std::unique_ptr<Texture2D> texture;
+        if (resources_ != nullptr) {
+            const std::string path = std::string("textures/entity/player/") + (index < 9 ? "slim/" : "wide/") + kNames[index % 9] + ".png";
+            const auto bytes = resources_->readBytes(ResourceLocation("minecraft", path));
+            if (const auto image = bytes ? decodePng(*bytes) : std::nullopt) texture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+        }
+        it = skins_.emplace(index, std::move(texture)).first;
+    }
+    return it->second ? *it->second : skin_;
+}
+
+// The picture of the elytra (textures/entity/equipment/wings/elytra.png); null when the game has none.
+const Texture2D* PlayerBodyRenderer::elytraTexture() {
+    if (!elytraTextureTried_) {
+        elytraTextureTried_ = true;
+        if (resources_ != nullptr) {
+            const auto bytes = resources_->readBytes(ResourceLocation("minecraft", "textures/entity/equipment/wings/elytra.png"));
+            if (const auto image = bytes ? decodePng(*bytes) : std::nullopt) elytraTexture_ = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+        }
+    }
+    return elytraTexture_.get();
+}
+
+// The picture of an armor layer ("humanoid" or "humanoid_leggings") for a material ("iron"); null when the game has none.
+const Texture2D* PlayerBodyRenderer::armorTexture(const std::string& layer, const std::string& material) {
+    const std::string key = layer + "/" + material;
+    auto it = armorTextures_.find(key);
+    if (it == armorTextures_.end()) {
+        std::unique_ptr<Texture2D> texture;
+        if (resources_ != nullptr) {
+            const auto bytes = resources_->readBytes(ResourceLocation("minecraft", "textures/entity/equipment/" + key + ".png"));
+            if (const auto image = bytes ? decodePng(*bytes) : std::nullopt) texture = std::make_unique<Texture2D>(*image, FilterMode::Nearest);
+        }
+        it = armorTextures_.emplace(key, std::move(texture)).first;
+    }
+    return it->second.get();
+}
+
+void PlayerBodyRenderer::render(const Matrix4f& viewProj, const std::array<double, 3>& cam, const BodyPose& pose, BodyHands* hands) {
+    // HumanoidModel.setupAnim on a copy of the model.
+    const bool slim = haveSlim_ && (pose.customSkin != nullptr ? pose.customSlim : (pose.skin >= 0 && pose.skin < 9));
+    EntityPart model = slim ? slimModel_ : model_;
+    EntityPart* head = model.find("head");
+    EntityPart* body = model.find("body");
+    EntityPart* rightArm = model.find("right_arm");
+    EntityPart* leftArm = model.find("left_arm");
+    EntityPart* rightLeg = model.find("right_leg");
+    EntityPart* leftLeg = model.find("left_leg");
+    if (head != nullptr) {
+        head->rotation[1] = pose.headYaw * kDegrees;
+        head->rotation[0] = pose.headPitch * kDegrees;
+        if (pose.fallFlying) head->rotation[0] = -kPi / 4.0f;  // looks along the flight
+        else if (pose.swimAmount > 0.0f && pose.visuallySwimming) head->rotation[0] = rotlerp(pose.swimAmount, head->rotation[0], -kPi / 4.0f);  // looks along the swim
+    }
+    if (rightArm != nullptr && leftArm != nullptr && rightLeg != nullptr && leftLeg != nullptr && body != nullptr) {
+        const float p = pose.walkPosition * 0.6662f, s = pose.walkSpeed / std::max(pose.limbScale, 1.0f);
+        rightArm->rotation[0] = std::cos(p + kPi) * 2.0f * s * 0.5f;
+        leftArm->rotation[0] = std::cos(p) * 2.0f * s * 0.5f;
+        rightLeg->rotation[0] = std::cos(p) * 1.4f * s;
+        leftLeg->rotation[0] = std::cos(p + kPi) * 1.4f * s;
+        rightArm->rotation[1] = leftArm->rotation[1] = 0.0f;
+        rightArm->rotation[2] = leftArm->rotation[2] = 0.0f;
+        rightLeg->rotation[1] = leftLeg->rotation[1] = 0.0f;
+        rightLeg->rotation[2] = leftLeg->rotation[2] = 0.0f;
+        body->rotation[0] = body->rotation[1] = body->rotation[2] = 0.0f;
+        if (pose.riding) {  // sitting: the arms a little forward, the legs out in front, a little apart
+            rightArm->rotation[0] += -kPi / 5.0f;
+            leftArm->rotation[0] += -kPi / 5.0f;
+            rightLeg->rotation[0] = -1.4137167f;
+            rightLeg->rotation[1] = kPi / 10.0f;
+            rightLeg->rotation[2] = 0.07853982f;
+            leftLeg->rotation[0] = -1.4137167f;
+            leftLeg->rotation[1] = -kPi / 10.0f;
+            leftLeg->rotation[2] = -0.07853982f;
+        }
+        // HumanoidModel.poseRightArm / poseLeftArm: how each arm is held by what is in the hand and what it is doing
+        const float headY = head != nullptr ? head->rotation[1] : 0.0f, headX = head != nullptr ? head->rotation[0] : 0.0f;
+        const auto poseArm = [&](bool left) {
+            EntityPart* arm = left ? leftArm : rightArm;
+            const ArmPose armPose = left ? pose.leftArmPose : pose.rightArmPose;
+            switch (armPose) {
+                case ArmPose::Empty: arm->rotation[1] = 0.0f; break;
+                case ArmPose::Item:
+                    arm->rotation[0] = arm->rotation[0] * 0.5f - 0.31415927f;
+                    arm->rotation[1] = 0.0f;
+                    break;
+                case ArmPose::Block:
+                    arm->rotation[0] = arm->rotation[0] * 0.5f - 0.9424779f;
+                    arm->rotation[1] = left ? kPi / 6.0f : -kPi / 6.0f;
+                    break;
+                case ArmPose::ThrowTrident:
+                    arm->rotation[0] = arm->rotation[0] * 0.5f - kPi;
+                    arm->rotation[1] = 0.0f;
+                    break;
+                case ArmPose::BowAndArrow:  // both arms up along the look, the string hand a little in
+                    rightArm->rotation[1] = (left ? -0.1f - 0.4f : -0.1f) + headY;
+                    leftArm->rotation[1] = (left ? 0.1f : 0.1f + 0.4f) + headY;
+                    rightArm->rotation[0] = -kPi / 2.0f + headX;
+                    leftArm->rotation[0] = -kPi / 2.0f + headX;
+                    break;
+                case ArmPose::Spyglass:
+                    arm->rotation[0] = std::clamp(headX - 1.9198622f - (pose.crouching ? 0.2617994f : 0.0f), -2.4f, 3.3f);
+                    arm->rotation[1] = headY + (left ? 0.2617994f : -0.2617994f);
+                    break;
+                case ArmPose::TootHorn:
+                    arm->rotation[0] = std::clamp(headX, -1.2f, 1.2f) - 1.4835298f;
+                    arm->rotation[1] = headY + (left ? kPi / 6.0f : -kPi / 6.0f);
+                    break;
+                case ArmPose::Brush:
+                    arm->rotation[0] = arm->rotation[0] * 0.5f - kPi / 5.0f;
+                    arm->rotation[1] = 0.0f;
+                    break;
+                case ArmPose::CrossbowHold: {  // AnimationUtils.animateCrossbowHold: the crossbow forward along the look in the main arm, the other arm under it
+                    const bool rightHanded = !left;
+                    EntityPart* holding = rightHanded ? rightArm : leftArm;
+                    EntityPart* supporting = rightHanded ? leftArm : rightArm;
+                    holding->rotation[1] = (rightHanded ? -0.3f : 0.3f) + headY;
+                    supporting->rotation[1] = (rightHanded ? 0.6f : -0.6f) + headY;
+                    holding->rotation[0] = -kPi / 2.0f + headX + 0.1f;
+                    supporting->rotation[0] = -1.5f + headX;
+                    break;
+                }
+                case ArmPose::CrossbowCharge: {  // AnimationUtils.animateCrossbowCharge: the other arm pulls the string back as the drawing goes on
+                    const bool rightHanded = !left;
+                    EntityPart* holding = rightHanded ? rightArm : leftArm;
+                    EntityPart* pulling = rightHanded ? leftArm : rightArm;
+                    holding->rotation[1] = rightHanded ? -0.8f : 0.8f;
+                    holding->rotation[0] = -0.97079635f;
+                    pulling->rotation[0] = holding->rotation[0];
+                    const float drawn = std::clamp(pose.crossbowTicks, 0.0f, pose.crossbowMax);
+                    const float g = pose.crossbowMax > 0.0f ? drawn / pose.crossbowMax : 0.0f;
+                    pulling->rotation[1] = (0.4f + (0.85f - 0.4f) * g) * (rightHanded ? 1.0f : -1.0f);
+                    pulling->rotation[0] = pulling->rotation[0] + (-kPi / 2.0f - pulling->rotation[0]) * g;
+                    break;
+                }
+            }
+        };
+        const auto twoHanded = [](ArmPose a) { return a == ArmPose::BowAndArrow || a == ArmPose::CrossbowHold || a == ArmPose::CrossbowCharge; };
+        if (twoHanded(pose.leftArmPose)) {  // (the arm that draws the bow or holds the crossbow is posed last: it sets both)
+            poseArm(false);
+            poseArm(true);
+        } else {
+            poseArm(true);
+            poseArm(false);
+        }
+        // setupAttackAnim: the body turns a little and the swinging arm (the main one, or the other for the off hand) swings across.
+        const float t = pose.attackProgress;
+        const bool swingLeft = pose.leftHanded != pose.swingOffHand;
+        EntityPart* swingArm = swingLeft ? leftArm : rightArm;
+        if (t > 0.0f) {
+            body->rotation[1] = std::sin(std::sqrt(t) * kPi * 2.0f) * (swingLeft ? -0.2f : 0.2f);
+            const float by = body->rotation[1];
+            rightArm->offset[2] = std::sin(by) * 5.0f;
+            rightArm->offset[0] = -std::cos(by) * 5.0f;
+            leftArm->offset[2] = -std::sin(by) * 5.0f;
+            leftArm->offset[0] = std::cos(by) * 5.0f;
+            rightArm->rotation[1] += by;
+            leftArm->rotation[1] += by;
+            leftArm->rotation[0] += by;
+            float f = 1.0f - t;
+            f = 1.0f - f * f * f * f;
+            const float g = std::sin(f * kPi);
+            const float h = std::sin(t * kPi) * -(head != nullptr ? head->rotation[0] - 0.7f : -0.7f) * 0.75f;
+            swingArm->rotation[0] -= g * 1.2f + h;
+            swingArm->rotation[1] += by * 2.0f;
+            swingArm->rotation[2] += std::sin(t * kPi) * -0.4f;
+        } else {
+            rightArm->offset[0] = -5.0f;
+            leftArm->offset[0] = 5.0f;
+            rightArm->offset[2] = leftArm->offset[2] = 0.0f;
+        }
+        if (pose.crouching) {
+            body->rotation[0] = 0.5f;
+            rightArm->rotation[0] += 0.4f;
+            leftArm->rotation[0] += 0.4f;
+            rightLeg->offset[2] = leftLeg->offset[2] = 4.0f;
+            rightLeg->offset[1] = leftLeg->offset[1] = 12.2f;
+            if (head != nullptr) head->offset[1] = 4.2f;
+            body->offset[1] = 3.2f;
+            leftArm->offset[1] = rightArm->offset[1] = 5.2f;
+        } else {
+            rightLeg->offset[2] = leftLeg->offset[2] = 0.1f;
+            rightLeg->offset[1] = leftLeg->offset[1] = 12.0f;
+            if (head != nullptr) head->offset[1] = 0.0f;
+            body->offset[1] = 0.0f;
+            leftArm->offset[1] = rightArm->offset[1] = 2.0f;
+        }
+        // AnimationUtils.bobModelPart: the arms drift a little out and forward and back while standing.
+        const float age = static_cast<float>(pose.ageTicks);
+        rightArm->rotation[2] += std::cos(age * 0.09f) * 0.05f + 0.05f;
+        rightArm->rotation[0] += std::sin(age * 0.067f) * 0.05f;
+        leftArm->rotation[2] -= std::cos(age * 0.09f) * 0.05f + 0.05f;
+        leftArm->rotation[0] -= std::sin(age * 0.067f) * 0.05f;
+        // HumanoidModel.setupAnim, swimAmount > 0: the arms go over the head and make the crawl stroke (a 26-step cycle), the legs kick.
+        if (pose.swimAmount > 0.0f) {
+            const float sw = pose.swimAmount, m = std::fmod(pose.walkPosition, 26.0f);
+            const float n = pose.attackProgress > 0.0f ? 0.0f : sw, o = sw;  // (the right arm keeps swinging when it attacks)
+            const auto lerp = [](float a, float from, float to) { return from + a * (to - from); };
+            const auto arms = [&](float xr, float zl, float zr) {
+                leftArm->rotation[0] = rotlerp(o, leftArm->rotation[0], xr);
+                rightArm->rotation[0] = lerp(n, rightArm->rotation[0], xr);
+                leftArm->rotation[1] = rotlerp(o, leftArm->rotation[1], kPi);
+                rightArm->rotation[1] = lerp(n, rightArm->rotation[1], kPi);
+                leftArm->rotation[2] = rotlerp(o, leftArm->rotation[2], zl);
+                rightArm->rotation[2] = lerp(n, rightArm->rotation[2], zr);
+            };
+            if (m < 14.0f) {
+                const float q = quadraticArmUpdate(m) / quadraticArmUpdate(14.0f);
+                arms(0.0f, kPi + 1.8707964f * q, kPi - 1.8707964f * q);
+            } else if (m < 22.0f) {
+                const float ph = (m - 14.0f) / 8.0f;
+                arms(kPi / 2.0f * ph, 5.012389f - 1.8707964f * ph, 1.2707963f + 1.8707964f * ph);
+            } else {
+                const float ph = (m - 22.0f) / 4.0f;
+                arms(kPi / 2.0f - kPi / 2.0f * ph, kPi, kPi);
+            }
+            leftLeg->rotation[0] = lerp(sw, leftLeg->rotation[0], 0.3f * std::cos(pose.walkPosition * 0.33333334f + kPi));
+            rightLeg->rotation[0] = lerp(sw, rightLeg->rotation[0], 0.3f * std::cos(pose.walkPosition * 0.33333334f));
+        }
+    }
+
+    // LivingEntityRenderer: to the player's place (a crouching player is 2/16 lower), turned about Y, the model's y-down mirrored space flipped,
+    // shrunk to 0.9375 and dropped by 1.501.
+    const double crouchDrop = pose.crouching ? -2.0 / 16.0 : 0.0;
+    Xf entity = mul(scaling({-0.9375, -0.9375, 0.9375}), translation({0.0, -1.501, 0.0}));
+    if (pose.sleeping) {  // LivingEntityRenderer.setupRotations: turned to the bed, laid down, turned along it (and moved toward the foot of the bed by 1.52, in submit)
+        entity = mul(rotY(270.0 * static_cast<double>(kDegrees)), entity);
+        entity = mul(rotZ(90.0 * static_cast<double>(kDegrees)), entity);
+        entity = mul(rotY(static_cast<double>(pose.sleepYaw) * static_cast<double>(kDegrees)), entity);
+        if (pose.hasBed) entity = mul(translation({-static_cast<double>(pose.bedStepX) * 1.52, 0.0, -static_cast<double>(pose.bedStepZ) * 1.52}), entity);
+    } else if (pose.fallFlying) {  // AvatarRenderer.setupRotations: leaning into the flight, and turned toward where it is going
+        entity = mul(mul(rotX(static_cast<double>(pose.glideLean) * static_cast<double>(kDegrees)), rotY(static_cast<double>(pose.glideTurn))), entity);
+    } else if (pose.swimAmount > 0.0f) {  // PlayerRenderer.setupRotations: lying down by the pitch of the view (straight down out of the water), and lower and forward
+        const float target = pose.inWater ? -90.0f - pose.headPitch : -90.0f;
+        const float lie = target * pose.swimAmount;
+        Xf lay = rotX(static_cast<double>(lie) * static_cast<double>(kDegrees));
+        if (pose.visuallySwimming) lay = mul(lay, translation({0.0, -1.0, 0.3}));
+        entity = mul(lay, entity);
+    }
+    if (pose.deathAngle > 0.0f) entity = mul(rotZ(static_cast<double>(pose.deathAngle) * static_cast<double>(kDegrees)), entity);  // (a dying body falls over on its side)
+    if (!pose.sleeping) entity = mul(rotY((180.0 - static_cast<double>(pose.bodyYaw)) * static_cast<double>(kDegrees)), entity);
+    entity = mul(translation({pose.position[0] - cam[0], pose.position[1] - cam[1] + crouchDrop, pose.position[2] - cam[2]}), entity);
+    if (hands != nullptr && rightArm != nullptr && leftArm != nullptr) {  // the arms as they are posed: what an item in the hand is placed from
+        const auto column = [](const Xf& f, std::array<double, 16>& out) {
+            for (int c = 0; c < 3; ++c) {
+                for (int r = 0; r < 3; ++r) out[static_cast<std::size_t>(c * 4 + r)] = f.m[r][c];
+                out[static_cast<std::size_t>(c * 4 + 3)] = 0.0;
+            }
+            out[12] = f.t.x;
+            out[13] = f.t.y;
+            out[14] = f.t.z;
+            out[15] = 1.0;
+        };
+        const Xf root = mul(entity, partTransform(model));
+        column(mul(root, partTransform(*rightArm)), hands->right);
+        column(mul(root, partTransform(*leftArm)), hands->left);
+        hands->valid = true;
+    }
+    std::vector<Vertex> vertices;
+    vertices.reserve(2048);
+    collect(model, Xf{}, entity, pose.parts, vertices);
+    if (vertices.empty()) return;
+
+    gl::Enable(gl::DEPTH_TEST);
+    gl::Disable(gl::CULL_FACE);
+    gl::Disable(gl::BLEND);
+    shader_.use();
+    gl::UniformMatrix4fv(uProj_, 1, 0, viewProj.m.data());
+    gl::Uniform3f(uLight_, pose.light[0], pose.light[1], pose.light[2]);
+    gl::Uniform1i(uSkin_, 0);
+    gl::Uniform1f(uHurt_, pose.hurt);
+    gl::BindVertexArray(vao_);
+    gl::BindBuffer(gl::ARRAY_BUFFER, vbo_);
+    const auto draw = [&](const std::vector<Vertex>& list, const Texture2D& texture, float r, float g, float b) {
+        if (list.empty()) return;
+        texture.bind(0);
+        gl::Uniform3f(uTint_, r, g, b);
+        gl::BufferData(gl::ARRAY_BUFFER, static_cast<gl::GLsizeiptr>(list.size() * sizeof(Vertex)), list.data(), gl::STREAM_DRAW);
+        gl::DrawArrays(gl::TRIANGLES, 0, static_cast<gl::GLsizei>(list.size()));
+    };
+    draw(vertices, pose.customSkin != nullptr ? *pose.customSkin : skinTexture(pose.skin), 1.0f, 1.0f, 1.0f);
+    // The armor worn: each layer of the model in the posed body's pose, with its own picture (leather is brown unless dyed, with a plain overlay on top).
+    for (std::size_t slot = 0; slot < 4; ++slot) {
+        const std::string& item = pose.armor[slot];
+        if (item.empty() || !haveArmorModel_[slot]) continue;
+        const std::size_t cut = item.rfind('_');
+        if (cut == std::string::npos) continue;
+        std::string material = item.substr(0, cut);
+        if (material == "golden") material = "gold";
+        if (material == "turtle") material = "turtle_scute";
+        const Texture2D* texture = armorTexture(slot == 2 ? "humanoid_leggings" : "humanoid", material);
+        if (texture == nullptr) continue;
+        EntityPart worn = slim && haveArmorSlim_[slot] ? armorModelsSlim_[slot] : armorModels_[slot];
+        copyPose(worn, model);
+        std::vector<Vertex> list;
+        collect(worn, Xf{}, entity, pose.parts, list);
+        const bool leather = material == "leather";
+        draw(list, *texture, leather ? 0.627f : 1.0f, leather ? 0.396f : 1.0f, leather ? 0.251f : 1.0f);  // (0xA06540: the colour of undyed leather)
+        if (leather) {
+            if (const Texture2D* overlay = armorTexture(slot == 2 ? "humanoid_leggings" : "humanoid", "leather_overlay")) draw(list, *overlay, 1.0f, 1.0f, 1.0f);
+        }
+    }
+    if (pose.cape != nullptr && pose.parts[0] && !pose.elytra && haveCape_) {  // CapeLayer: not drawn over elytra; a little out from the body under armor; posed by PlayerCapeModel.setupAnim
+        EntityPart cloak = capeModel_;
+        copyPose(cloak, model);
+        if (EntityPart* cloakBody = cloak.find("body")) {
+            if (EntityPart* cape = cloakBody->find("cape")) {
+                // setupAnim: cape.rotateBy(identity.rotateY(-pi).rotateX((6 + lean / 2 + flap) deg).rotateZ(lean2 / 2 deg).rotateY((180 - lean2 / 2) deg)); the part's own turn is a half turn about Y
+                const double toRad = static_cast<double>(kDegrees);
+                const Xf q = mul(mul(mul(rotY(-static_cast<double>(kPi)), rotX((6.0 + static_cast<double>(pose.capeLean) / 2.0 + static_cast<double>(pose.capeFlap)) * toRad)),
+                                     rotZ(static_cast<double>(pose.capeLean2) / 2.0 * toRad)),
+                                 rotY((180.0 - static_cast<double>(pose.capeLean2) / 2.0) * toRad));
+                const Xf total = mul(rotY(static_cast<double>(kPi)), q);  // (the part's turn, then the extra one)
+                // the angles of Rz * Ry * Rx (ModelPart.rotateBy keeps the part's rotation as those)
+                const double sy = -total.m[2][0];
+                const float rx = static_cast<float>(std::atan2(total.m[2][1], total.m[2][2]));
+                const float ry = static_cast<float>(std::asin(std::clamp(sy, -1.0, 1.0)));
+                const float rz = static_cast<float>(std::atan2(total.m[1][0], total.m[0][0]));
+                cape->rotation = {rx, ry, rz};
+                std::vector<Vertex> list;
+                const bool chestArmor = !pose.armor[1].empty();
+                collect(cloak, Xf{}, chestArmor ? mul(entity, translation({0.0, -0.053125, 0.06875})) : entity, pose.parts, list);
+                draw(list, *pose.cape, 1.0f, 1.0f, 1.0f);
+            }
+        }
+    }
+    if (pose.elytra && haveElytra_) {  // WingsLayer: the wings, two sixteenths behind the body, held as ElytraAnimationState says (lifted three when crouching)
+        if (const Texture2D* wingTexture = pose.cape != nullptr && pose.parts[0] ? pose.cape : elytraTexture()) {  // (a cape's picture is also what the wings of its owner show)
+            EntityPart wings = elytraModel_;
+            EntityPart* leftWing = wings.find("left_wing");
+            EntityPart* rightWing = wings.find("right_wing");
+            if (leftWing != nullptr && rightWing != nullptr) {
+                const float lift = pose.crouching ? 3.0f : 0.0f;
+                leftWing->offset = {5.0f, lift, 0.0f};
+                leftWing->rotation = {pose.elytraX, pose.elytraY, pose.elytraZ};
+                rightWing->offset = {-5.0f, lift, 0.0f};
+                rightWing->rotation = {pose.elytraX, -pose.elytraY, -pose.elytraZ};
+                std::vector<Vertex> list;
+                collect(wings, Xf{}, mul(entity, translation({0.0, 0.0, 0.125})), pose.parts, list);
+                draw(list, *wingTexture, 1.0f, 1.0f, 1.0f);
+            }
+        }
+    }
+    gl::BindVertexArray(0);
+}
+
+}  // namespace falcon

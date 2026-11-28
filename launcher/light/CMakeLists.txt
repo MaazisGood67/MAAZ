@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(CraftEngineLauncher LANGUAGES CXX)
+add_executable(CraftEngineLauncher CraftEngineLauncher.cpp)
+target_compile_features(CraftEngineLauncher PRIVATE cxx_std_17)
+if(WIN32)
+    target_link_libraries(CraftEngineLauncher PRIVATE user32 gdi32 shell32)
+    set_target_properties(CraftEngineLauncher PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
