@@ -81,7 +81,7 @@ function Hero() {
         <div className="maaz-hero-copy">
           <p className="maaz-kicker">
             <span aria-hidden="true" />
-            Independent native software · Pakistan
+            Independent native software · In development
           </p>
           <h1 id="maaz-title">
             Native worlds.
@@ -114,7 +114,7 @@ function Hero() {
           <dl className="maaz-console-list">
             <div>
               <dt>device + resize</dt>
-              <dd className="maaz-state-pass">Smoke passed</dd>
+              <dd className="maaz-state-pass">Local smoke passed</dd>
             </div>
             <div>
               <dt>rendered pixels</dt>
@@ -146,16 +146,17 @@ function DX10Status() {
             <h2 id="dx10-title">DX10 is the gate, not a slogan.</h2>
           </div>
           <p>
-            Feature level 10.0 device creation and resize smoke passed on the development PC. That proves the
-            runtime starts; it does not prove rendered gameplay or compatibility on the target laptop.
+            A development-PC feature-level 10.0 device and resize smoke passed locally. The public
+            reproducible run is not published yet; this does not prove rendered gameplay or compatibility
+            on the target laptop.
           </p>
         </div>
 
         <div className="maaz-status-grid">
           <article className="maaz-status-card maaz-status-pass">
             <span>Runtime start</span>
-            <strong>Smoke passed</strong>
-            <p>DX10 device, feature level, swap-chain resize, and state cleanup were exercised.</p>
+            <strong>Local smoke passed</strong>
+            <p>DX10 device, feature level, swap-chain resize, and state cleanup were exercised locally; public CI evidence is pending.</p>
           </article>
           <article className="maaz-status-card maaz-status-active">
             <span>Rendered output</span>
@@ -220,7 +221,7 @@ function Projects() {
               See the renderer gate <span aria-hidden="true">↗</span>
             </a>
             <a href="./maazx.html">
-              Read the full build log <span aria-hidden="true">↗</span>
+              Read the detailed status <span aria-hidden="true">↗</span>
             </a>
           </div>
         </article>
@@ -329,7 +330,7 @@ function About() {
         </div>
         <div className="maaz-about-copy">
           <p>
-            Hi, I’m Maaz — a 14-year-old developer from Pakistan. MAAZ Projects is my own workshop: native code,
+            Hi, I’m Maaz — an independent developer. MAAZ Projects is my own workshop: native code,
             careful testing, and tools I can explain and improve one function at a time.
           </p>
           <p>

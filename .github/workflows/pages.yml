@@ -6,6 +6,8 @@ on:
     paths:
       - 'website/**'
       - '.github/workflows/pages.yml'
+      - 'LICENSE'
+      - 'NOTICE'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +39,18 @@ jobs:
 
       - name: Install website dependencies
         run: npm ci
+
+      - name: Stage license notices
+        run: |
+          cp ../LICENSE public/LICENSE
+          cp ../NOTICE public/NOTICE
+          mkdir -p public/licenses
+          cp node_modules/react/LICENSE public/licenses/React-MIT.txt
+          cp node_modules/react-dom/LICENSE public/licenses/ReactDOM-MIT.txt
+          cp node_modules/scheduler/LICENSE public/licenses/Scheduler-MIT.txt
+          cp node_modules/motion/LICENSE.md public/licenses/Motion-MIT.txt
+          cp node_modules/@fontsource-variable/geist/LICENSE public/licenses/Geist-OFL.txt
+          cp node_modules/@fontsource-variable/geist-mono/LICENSE public/licenses/GeistMono-OFL.txt
 
       - name: Build MAAZ Projects
         run: npm run build

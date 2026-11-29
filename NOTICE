@@ -11,4 +11,6 @@ The MAAZ modifications include repository reorganization, MAAZ branding and webs
 
 The website retains inherited React Bits components identified by the upstream documentation at https://reactbits.dev. Those components remain subject to their upstream terms.
 
+The website bundles React, React DOM, Scheduler, and Motion under the MIT license, Geist and Geist Mono fonts under the SIL Open Font License 1.1, and GSAP under its Standard No-Charge license (https://gsap.com/standard-license). The applicable MIT dependency and font license texts, plus the GSAP copyright and license-terms notice, are shipped with the deployed website.
+
 MAAZ and Falcon are independent projects and are not made by or affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB. No Minecraft client jar, game assets, game source, or decompiled dump is included in this repository. The project-owned platform and test JARs are documented in docs/MODAPI.md and docs/JVM.md.

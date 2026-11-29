@@ -55,9 +55,11 @@ The one thing of the game's that is published is not in the repository but on th
 game's data by an exporter, and contain no textures, sounds or code. The launcher downloads them and refuses a zip whose SHA-256 is not the one it carries (`launcher/src/data_tables.hpp`;
 `tools/make_data_tables.ps1` makes the zip and writes the hash). Before 1.2.0 they had to come from another launcher's export on the same PC.
 
-## Downloading
+## Upstream Falcon downloads (not MAAZ releases)
 
-The launcher is on the [GitHub release](https://github.com/itarqos5/Falcon/releases): take `FalconLauncher-Windows-x64.zip`
+MAAZ has no public game or launcher release yet. The links in this section belong to the upstream Falcon project and are retained for attribution and reference; they are **not** MAAZ builds.
+
+The upstream launcher is on the [Falcon GitHub release](https://github.com/itarqos5/Falcon/releases): take `FalconLauncher-Windows-x64.zip`
 (windows) or `FalconLauncher-linux-x86_64` (linux), and check them against `SHA256SUMS.txt` (or the `.sha256` file next to the Linux
 one). A release page that offers a signature is signed with an ordinary code-signing certificate; the file's Properties show who
 signed it. `docs/RELEASE.md` describes how the packages are built, signed and verified.
@@ -288,7 +290,7 @@ files, and `splashes.txt`. Loading is built not to be noticed:
 
 On one PC, in the same world at render distance 8, Falcon is in the world after about 5 s (9 s on its first start) where vanilla 26.3 took about 15 s, and uses about 245 MB where vanilla used about 1.5 GB.
 No frame rate comparison was run, and vanilla does more work (structures, mobs, particles). The method, the caveats and the scripts are in `docs/vs-vanilla.md` and `tools/vs_vanilla`; the
-site in `website/` shows the same numbers.
+MAAZ homepage does not reuse these upstream benchmark numbers.
 
 ## Start-up speed
 
