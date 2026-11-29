@@ -1,0 +1,14 @@
+MAAZ
+
+MAAZ modifications by Maaz (MaazisGood67), 2026.
+
+This project is a modified derivative of Falcon by itarqos5 and contributors:
+https://github.com/itarqos5/Falcon
+
+The upstream Falcon source and this derivative are distributed under the Apache License, Version 2.0. The full license text is in LICENSE. Upstream authorship and license notices must be preserved in redistributions.
+
+The MAAZ modifications include repository reorganization, MAAZ branding and website work, an original native launcher direction, and Direct3D 10 compatibility work. The Direct3D 10 renderer remains in development; its presence in source is not a claim of a verified playable build or Java Edition parity.
+
+The website retains inherited React Bits components identified by the upstream documentation at https://reactbits.dev. Those components remain subject to their upstream terms.
+
+MAAZ and Falcon are independent projects and are not made by or affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB. No Minecraft client jar, game assets, game source, or decompiled dump is included in this repository. The project-owned platform and test JARs are documented in docs/MODAPI.md and docs/JVM.md.

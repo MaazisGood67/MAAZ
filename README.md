@@ -1,8 +1,8 @@
-# Falcon
+# MAAZ
 
-**A from-scratch C++20 reimplementation (OpenGL and Vulkan) of the Minecraft Java Edition client (26.3)** - the menus, the options screens and a
-real singleplayer world with the game's own terrain generator, light, physics and inventory. It starts in **16 MB** and a
-**32-chunk world settles at about 1 GB** (more while it loads).
+**A Falcon-derived C++20 client project.** MAAZ is Maaz's modified fork of [Falcon by itarqos5 and contributors](https://github.com/itarqos5/Falcon), kept under the Apache-2.0 license with upstream attribution preserved.
+
+The inherited Falcon client uses OpenGL and Vulkan. Current MAAZ work adds a native Direct3D 10 path, an original offline launcher, and function-by-function Java Edition 26.3 compatibility work. **The MAAZ DX10 renderer is still in development and is not yet a verified playable build.** The screenshots and upstream benchmark figures below document the Falcon baseline, not measured MAAZ DX10 performance.
 
 ![A chasm and a lake, rendered by Falcon](docs/screenshots/03-cinematic-chasm.jpg)
 
@@ -43,10 +43,12 @@ Not built yet: Realms, the game's exact feature placement (trees, flowers, drips
 
 ## Not affiliated, and nothing of Minecraft is in here
 
-Falcon is an independent project. It is **not** made by or affiliated with Mojang or Microsoft; Minecraft is their trademark.
-This repository contains **no Minecraft assets, code or data**: no textures, sounds, language files, models, jar files, worlds or
-generated game data (the `.gitignore` keeps them out). Falcon reads the files of a copy of the game **you** have installed, at run time
-(see "Game assets"). Without a copy of the game it cannot run, and the tests that need the game's data skip themselves.
+MAAZ and the upstream Falcon project are independent. They are **not** made by or affiliated with Mojang or Microsoft; Minecraft is their trademark.
+This repository contains **no Minecraft client jar, assets, code or decompiled dumps**: no game textures, sounds, language files, models, client jars, worlds or
+generated game data (the `.gitignore` keeps them out). The project-owned platform and test JARs are documented in `docs/MODAPI.md` and `docs/JVM.md`. The client reads the files of a copy of the game **you** have installed, at run time
+(see "Game assets"). Without a copy of the game it cannot run, and the tests that need the game's data skip themselves. Some compatibility code was
+reconstructed from observed behavior and decompiled structural observations; those observations are documented in source comments and are not a claim that the
+Minecraft source is included here.
 
 The one thing of the game's that is published is not in the repository but on the **GitHub release**: `falcon-data-26.3.zip`, about 2.4 MB of tables that the singleplayer world reads
 (block and item numbers, block shapes, facts about the game's data; the files are listed in `launcher/src/game_files.cpp`, `GameFiles::dataTableFiles`). They were made from the

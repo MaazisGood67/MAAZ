@@ -3,6 +3,9 @@
 
 export const VERSION = '1.4.0';
 export const REPO = 'https://github.com/itarqos5/Falcon';
+export const MAAZ_PROFILE = 'https://github.com/MaazisGood67';
+export const DEV_REPO = 'https://github.com/MaazisGood67/MAAZ';
+export const MAAZX_REPO = DEV_REPO;
 export const RELEASE = 'https://github.com/itarqos5/Falcon/releases/latest';
 export const LAUNCHER_SIZE = '9.5 MB';
 

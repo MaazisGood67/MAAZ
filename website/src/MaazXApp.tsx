@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { REPO } from './data';
+import { MAAZX_REPO, REPO as UPSTREAM_REPO } from './data';
 
 type AddedGroup = {
   title: string;
@@ -47,7 +47,7 @@ const addedGroups: readonly AddedGroup[] = [
       'Private cache at %LOCALAPPDATA%\\MaazX\\game\\26.3',
       'Safe assets and data extraction',
       'Hashed asset materialization',
-      'Checksummed Falcon data-table preparation',
+      'Checksummed upstream data-table preparation',
     ],
   },
   {
@@ -103,16 +103,16 @@ const compatibilityCards: readonly CompatibilityCard[] = [
     note: 'Arbitrary resource-pack compatibility is not guaranteed.',
   },
   {
-    label: 'Offline only',
-    tone: 'supported',
+    label: 'Intended scope',
+    tone: 'scope',
     title: 'Offline vs. online servers',
     body: (
       <>
-        <strong>Offline-mode multiplayer servers are supported.</strong> Online-mode servers that require a
-        Mojang token are not.
+        <strong>Offline-mode multiplayer is the intended scope.</strong> Online-mode servers that require a
+        Mojang token are outside that path.
       </>
     ),
-    note: 'Server behavior still needs live testing.',
+    note: 'Server behavior still needs live testing; this is scope, not a verified pass.',
   },
   {
     label: 'Needs live test',
@@ -132,7 +132,7 @@ const pipelineSteps = [
   { title: 'Local Migurinth 26.3', text: 'Detected on this PC' },
   { title: 'Verify SHA-1', text: 'JAR, index and object checks' },
   { title: 'Private MaazX cache', text: '%LOCALAPPDATA%\\MaazX\\game\\26.3' },
-  { title: 'Falcon tables', text: 'Checksummed data preparation' },
+  { title: 'Upstream tables', text: 'Checksummed data preparation' },
   { title: 'Native client', text: 'Explicit launch flags' },
 ] as const;
 
@@ -168,21 +168,21 @@ function MaazXNav() {
   return (
     <header className="nav">
       <div className="wrap nav-inner">
-        <a className="brand" href="/" aria-label="Falcon home">
-          <img src="/falcon.png" alt="" width="26" height="26" />
-          <span>Falcon</span>
+        <a className="brand" href="./" aria-label="MAAZ Projects home">
+          <img src="./maaz-mark.svg" alt="" width="26" height="26" />
+          <span>MAAZ</span>
         </a>
-        <nav aria-label="MaazX status sections">
+        <nav aria-label="MAAZ status sections">
           <a href="#status">Status</a>
           <a href="#compatibility">Compatibility</a>
           <a href="#pipeline">Pipeline</a>
           <a href="#roadmap">Roadmap</a>
         </nav>
         <div className="nav-actions">
-          <a className="btn ghost" href="/">
+          <a className="btn ghost" href="./">
             Home
           </a>
-          <a className="btn primary" href={REPO} target="_blank" rel="noreferrer">
+          <a className="btn primary" href={MAAZX_REPO} target="_blank" rel="noreferrer">
             GitHub <span aria-hidden="true">↗</span>
           </a>
         </div>
@@ -202,12 +202,12 @@ function Hero() {
             Active development · launcher lane added
           </p>
           <h1 id="maazx-title">
-            MaazX mods.
-            <span>Clear status. Native launch.</span>
+            MAAZ build log.
+            <span>Native launch. Clear status.</span>
           </h1>
           <p className="lead mx-hero-lead">
-            MaazX extends Falcon&rsquo;s Windows launcher with local Minecraft 26.3 preparation and mod-facing
-            paths. The native launcher work is added; renderer integration and live validation are still ahead.
+            MAAZ builds on Falcon with local Minecraft 26.3 preparation and mod-facing paths. The native
+            launcher work is added; renderer integration and live validation are still ahead.
           </p>
           <div className="actions">
             <a className="btn primary big" href="#status">
@@ -223,16 +223,16 @@ function Hero() {
         <figure className="mx-hero-visual">
           <div className="mx-hero-image-wrap">
             <img
-              src="/world.jpg"
-              alt="A snowy Falcon world with a lake and pine trees"
+              src="./world.jpg"
+              alt="Upstream Falcon world screenshot, not a MAAZ gameplay capture"
               width="854"
               height="480"
             />
-            <span className="mx-image-label">Falcon / 26.3</span>
+            <span className="mx-image-label">Upstream baseline / Falcon 26.3</span>
           </div>
           <figcaption className="mx-snapshot">
             <div className="mx-snapshot-head">
-              <img src="/falcon.png" alt="" width="42" height="42" />
+              <img src="./maaz-mark.svg" alt="" width="42" height="42" />
               <div>
                 <span>Status snapshot</span>
                 <strong>MaazX native lane</strong>
@@ -385,7 +385,7 @@ function Pipeline() {
           </div>
           <p className="section-lead">
             The preparation path keeps verification ahead of extraction and hands explicit, checksummed inputs to
-            Falcon.
+            the upstream native client.
           </p>
         </div>
 
@@ -446,14 +446,14 @@ function Roadmap() {
           </ol>
 
           <aside className="mx-release-gate" aria-labelledby="release-gate-title">
-            <img src="/falcon.png" alt="" width="58" height="58" />
+            <img src="./maaz-mark.svg" alt="" width="58" height="58" />
             <p className="mx-eyebrow">Final gate</p>
             <h3 id="release-gate-title">Signed-off, not assumed.</h3>
             <p>
               Release packaging follows the DX10 lane, real Migurinth 26.3 preparation, the supported mod and
               server checks, and parity review.
             </p>
-            <a className="btn primary" href={REPO} target="_blank" rel="noreferrer">
+            <a className="btn primary" href={MAAZX_REPO} target="_blank" rel="noreferrer">
               Follow the source <span aria-hidden="true">↗</span>
             </a>
           </aside>
@@ -468,22 +468,26 @@ function MaazXFooter() {
     <footer className="footer mx-footer">
       <div className="wrap">
         <div className="mx-footer-top">
-          <a className="brand" href="/" aria-label="Back to the Falcon homepage">
-            <img src="/falcon.png" alt="" width="26" height="26" />
-            <span>Falcon</span>
+          <a className="brand" href="./" aria-label="Back to the MAAZ Projects homepage">
+            <img src="./maaz-mark.svg" alt="" width="26" height="26" />
+            <span>MAAZ</span>
           </a>
           <div className="mx-footer-links">
-            <a href="/">Homepage</a>
-            <a href={REPO} target="_blank" rel="noreferrer">
+            <a href="./">Homepage</a>
+            <a href={MAAZX_REPO} target="_blank" rel="noreferrer">
               GitHub
             </a>
           </div>
         </div>
         <p>
-          Falcon is an independent project. It is not affiliated with Mojang Studios or Microsoft. Minecraft is a
+          MAAZ is an independent project based on{' '}
+          <a href={UPSTREAM_REPO} target="_blank" rel="noreferrer">
+            Falcon
+          </a>{' '}
+          by itarqos5 and contributors. It is not affiliated with Mojang Studios or Microsoft. Minecraft is a
           trademark of Mojang Synergies AB.
         </p>
-        <p>Open source under the Apache License 2.0 · MaazX status reflects the current implementation and next steps.</p>
+        <p>Apache License 2.0 · Upstream attribution and third-party notices remain applicable.</p>
       </div>
     </footer>
   );

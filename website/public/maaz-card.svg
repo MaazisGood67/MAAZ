@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">MAAZ Projects</title>
+  <desc id="desc">Dark graphite MAAZ Projects card with an electric lime angular M and cyan accents.</desc>
+  <defs>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0v48" fill="none" stroke="#263026" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c8ff3d" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#55e6ff" stop-opacity=".04"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#080a09"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <path d="M0 530 420 110h780v520z" fill="url(#glow)"/>
+  <path fill="#c8ff3d" d="M82 454V116h60l118 158 118-158h60v338h-90V292L250 470 142 292v162z"/>
+  <path fill="#55e6ff" d="M1034 82h84v84h-84zM82 82h84v84H82z"/>
+  <text x="82" y="118" fill="#c8ff3d" font-family="Consolas, monospace" font-size="22" letter-spacing="5">INDEPENDENT NATIVE SOFTWARE</text>
+  <text x="600" y="472" fill="#f2f6ed" font-family="Segoe UI, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-4">MAAZ PROJECTS</text>
+  <text x="604" y="526" fill="#9aa69a" font-family="Segoe UI, Arial, sans-serif" font-size="30">Native client · Offline launcher · Direct3D 10</text>
+</svg>

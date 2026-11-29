@@ -39,11 +39,14 @@ jobs:
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH=/mingw64 \
-            -DFALCON_BUILD_TESTS=OFF \
+            -DFALCON_BUILD_TESTS=ON \
             -DFALCON_CCACHE=OFF
 
-      - name: Build Falcon
-        run: cmake --build build --target falcon_client -j 4
+      - name: Build Falcon and widget tests
+        run: cmake --build build --target falcon_client falcon_widget_tests -j 4
+
+      - name: Test widget sprite parity
+        run: ctest --test-dir build -R falcon_widget_tests --output-on-failure
 
       - name: Build and test MaazXlauncher
         run: |
@@ -117,29 +120,3 @@ jobs:
         with:
           files: dist-win/*
           generate_release_notes: true
-
-  website:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: website
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-
-      - name: Install website dependencies
-        run: npm ci
-
-      - name: Build homepage and MaazX status page
-        run: npm run build
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Falcon-website
-          path: website/dist/
-          if-no-files-found: error
